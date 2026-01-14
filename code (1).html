@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>梦想薪资清单 | Dream Salary Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        primary: '#4f46e5', // Indigo 600
+                        secondary: '#7c3aed', // Violet 600
+                        accent: '#f59e0b', // Amber 500
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 10px 30px -5px rgba(0,0,0,0.05);
+        }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+
+        .progress-bar-fill {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 滚动条美化 */
+        .goals-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .goals-container::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        .goals-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 3px;
+        }
+        .goals-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* Toast */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 12px;
+            position: fixed;
+            z-index: 50;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+        }
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-8 text-slate-800 min-h-screen">
+
+    <div id="toast">提示信息</div>
+
+    <main class="w-full max-w-6xl glass-card rounded-[2rem] p-6 sm:p-8 md:p-10 relative overflow-hidden">
+        
+        <!-- 顶部导航 -->
+        <div class="flex justify-between items-center mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-secondary text-white flex items-center justify-center font-bold text-xl shadow-lg">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-800 text-xl leading-tight">薪资透视</h1>
+                    <p class="text-xs text-slate-500 font-medium">实时追踪您的梦想清单</p>
+                </div>
+            </div>
+            
+            <button id="shareBtn" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-full text-sm font-medium transition-all shadow-lg hover:shadow-xl transform active:scale-95">
+                <i class="fa-solid fa-share-nodes"></i>
+                <span>分享</span>
+            </button>
+        </div>
+
+        <!-- 基础设置 -->
+        <header class="grid grid-cols-1 md:grid-cols-12 gap-6 mb-10 border-b border-slate-200 pb-8">
+            <div class="md:col-span-5 space-y-2">
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">年薪 (税前)</label>
+                <div class="relative group">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <span class="text-slate-400 font-bold">¥</span>
+                    </div>
+                    <input type="number" id="salaryInput" value="200000" 
+                        class="block w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-bold text-lg focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                        placeholder="0">
+                </div>
+            </div>
+            <div class="md:col-span-7 space-y-4">
+                <div class="flex justify-between items-center">
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">每周工作时长</label>
+                    <span class="text-primary font-bold bg-indigo-50 px-3 py-1 rounded-lg text-sm" id="hoursDisplay">40 小时</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <i class="fa-regular fa-clock text-slate-400"></i>
+                    <input type="range" id="hoursRange" min="1" max="100" value="40" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- 左侧：今日收入 (占1列) -->
+            <section class="bg-slate-900 rounded-3xl p-8 text-white shadow-xl relative overflow-hidden flex flex-col justify-between h-full">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-indigo-600 rounded-full mix-blend-multiply filter blur-[80px] opacity-20"></div>
+                
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-xs font-medium text-indigo-200 mb-4">
+                        <i class="fa-solid fa-coins text-yellow-400"></i>
+                        今日实时累计
+                    </div>
+                    <div class="font-mono text-4xl md:text-5xl font-bold tracking-tight mb-2" id="liveTotalDisplay">
+                        ¥0.0000
+                    </div>
+                    <p class="text-slate-400 text-sm" id="timeText">00:00:00</p>
+                </div>
+
+                <div class="mt-8">
+                    <div class="flex justify-between text-xs text-slate-400 mb-2">
+                        <span>今日进度</span>
+                        <span id="dayPercentText">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="dayProgressBar" class="h-full bg-indigo-500 w-0 transition-all duration-1000"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 右侧：梦想清单 (占2列) -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <div class="flex justify-between items-center">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-accent"></i> 梦想清单
+                    </h3>
+                    <button id="addGoalBtn" class="flex items-center gap-1 text-xs font-bold text-primary bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors">
+                        <i class="fa-solid fa-plus"></i> 添加目标
+                    </button>
+                </div>
+
+                <!-- 目标列表容器 -->
+                <div id="goalsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 goals-container max-h-[600px] overflow-y-auto pr-2 pb-2">
+                    <!-- 目标卡片将通过 JS 动态插入到这里 -->
+                </div>
+
+            </div>
+        </div>
+
+        <!-- 底部数据统计 -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-10 pt-8 border-t border-slate-200">
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-center">
+                <div class="text-xs font-bold text-slate-400 uppercase mb-1">月薪</div>
+                <div class="text-lg font-bold text-slate-800" id="monthDisplay">¥0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-center">
+                <div class="text-xs font-bold text-slate-400 uppercase mb-1">周薪</div>
+                <div class="text-lg font-bold text-slate-800" id="weekDisplay">¥0</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-center">
+                <div class="text-xs font-bold text-slate-400 uppercase mb-1">日薪</div>
+                <div class="text-lg font-bold text-slate-800" id="dayDisplay">¥0</div>
+            </div>
+            <div class="bg-indigo-50 p-4 rounded-2xl border border-indigo-100 shadow-sm text-center">
+                <div class="text-xs font-bold text-indigo-400 uppercase mb-1">工作时薪</div>
+                <div class="text-lg font-bold text-indigo-700" id="hourDisplay">¥0</div>
+            </div>
+        </div>
+
+        <footer class="mt-8 text-center text-xs text-slate-400">
+            <p>* 目标进度基于今日实时累计收入计算。最多支持10个梦想目标。</p>
+        </footer>
+    </main>
+
+    <script>
+        // --- 状态管理 ---
+        const state = {
+            salary: 200000,
+            weeklyHours: 40,
+            perSecond: 0,
+            workDailyRate: 0,
+            goals: [
+                { id: 1, name: 'iPhone 15 Pro', price: 8999 },
+                { id: 2, name: 'Sony A7M4', price: 16999 },
+                { id: 3, name: 'Tesla Model 3', price: 230000 }
+            ]
+        };
+
+        const MAX_GOALS = 10;
+
+        // --- DOM 元素 ---
+        const salaryInput = document.getElementById('salaryInput');
+        const hoursRange = document.getElementById('hoursRange');
+        const hoursDisplay = document.getElementById('hoursDisplay');
+        const goalsContainer = document.getElementById('goalsContainer');
+        const addGoalBtn = document.getElementById('addGoalBtn');
+        const shareBtn = document.getElementById('shareBtn');
+        const toast = document.getElementById('toast');
+        
+        // 显示元素
+        const liveTotalDisplay = document.getElementById('liveTotalDisplay');
+        const timeText = document.getElementById('timeText');
+        const dayProgressBar = document.getElementById('dayProgressBar');
+        const dayPercentText = document.getElementById('dayPercentText');
+        
+        const displays = {
+            month: document.getElementById('monthDisplay'),
+            week: document.getElementById('weekDisplay'),
+            day: document.getElementById('dayDisplay'),
+            hour: document.getElementById('hourDisplay')
+        };
+
+        // --- 工具函数 ---
+        const formatMoney = (num, digits = 0) => {
+            return '¥' + num.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        };
+
+        const formatLiveMoney = (num) => {
+            return '¥' + num.toFixed(4).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        };
+
+        const showToast = (message) => {
+            toast.innerText = message;
+            toast.className = "show";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        };
+
+        // --- 核心逻辑 ---
+
+        // 渲染目标列表
+        const renderGoals = () => {
+            goalsContainer.innerHTML = '';
+            
+            state.goals.forEach((goal, index) => {
+                const goalCard = document.createElement('div');
+                goalCard.className = 'bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all animate-fade-in relative group';
+                
+                goalCard.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex-1 mr-2">
+                            <input type="text" value="${goal.name}" data-id="${goal.id}" data-field="name"
+                                class="w-full text-sm font-bold text-slate-800 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-primary focus:outline-none transition-colors pb-1" placeholder="目标名称">
+                        </div>
+                        ${state.goals.length > 1 ? `
+                        <button onclick="removeGoal(${goal.id})" class="text-slate-300 hover:text-red-500 transition-colors p-1" title="删除">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>` : ''}
+                    </div>
+                    
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="text-slate-400 text-xs">¥</span>
+                        <input type="number" value="${goal.price}" data-id="${goal.id}" data-field="price"
+                            class="w-full text-lg font-bold text-slate-700 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-primary focus:outline-none transition-colors" placeholder="0">
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-400 font-medium">今日进度</span>
+                            <span class="font-bold text-slate-700 goal-percent" id="percent-${goal.id}">0.00%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="bar-${goal.id}" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 w-0 progress-bar-fill"></div>
+                        </div>
+                        <div class="flex justify-between text-xs text-slate-400 mt-1">
+                            <span class="goal-remaining" id="remain-${goal.id}">还需: ¥${goal.price.toLocaleString()}</span>
+                            <span class="goal-days" id="days-${goal.id}">-- 天</span>
+                        </div>
+                    </div>
+                `;
+                goalsContainer.appendChild(goalCard);
+            });
+
+            // 绑定输入事件
+            document.querySelectorAll('input[data-id]').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const id = parseInt(e.target.dataset.id);
+                    const field = e.target.dataset.field;
+                    const val = e.target.value;
+                    
+                    const goal = state.goals.find(g => g.id === id);
+                    if (goal) {
+                        if (field === 'price') {
+                            goal.price = parseFloat(val) || 0;
+                        } else {
+                            goal.name = val;
+                        }
+                        calculateRates(); // 重新计算预估天数等静态数据
+                        updateGoalProgress(); // 立即更新进度条
+                    }
+                });
+            });
+
+            // 更新添加按钮状态
+            if (state.goals.length >= MAX_GOALS) {
+                addGoalBtn.disabled = true;
+                addGoalBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                addGoalBtn.innerHTML = `<i class="fa-solid fa-ban"></i> 已达上限`;
+            } else {
+                addGoalBtn.disabled = false;
+                addGoalBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                addGoalBtn.innerHTML = `<i class="fa-solid fa-plus"></i> 添加目标`;
+            }
+        };
+
+        // 添加目标
+        const addGoal = () => {
+            if (state.goals.length >= MAX_GOALS) return;
+            const newId = Date.now();
+            state.goals.push({ id: newId, name: '新目标', price: 0 });
+            renderGoals();
+            calculateRates();
+            updateGoalProgress();
+        };
+
+        // 删除目标 (暴露给全局以便 HTML onclick 调用)
+        window.removeGoal = (id) => {
+            if (state.goals.length <= 1) {
+                showToast("至少保留一个目标");
+                return;
+            }
+            state.goals = state.goals.filter(g => g.id !== id);
+            renderGoals();
+            calculateRates();
+            updateGoalProgress();
+        };
+
+        // 计算基础费率
+        const calculateRates = () => {
+            state.salary = parseFloat(salaryInput.value) || 0;
+            state.weeklyHours = parseInt(hoursRange.value);
+
+            hoursDisplay.innerText = `${state.weeklyHours} 小时`;
+
+            const weeksPerYear = 52;
+            const workingDaysPerWeek = 5; 
+            const monthly = state.salary / 12;
+            const weekly = state.salary / weeksPerYear;
+            const daily = weekly / workingDaysPerWeek; 
+            const dailyWorkHours = state.weeklyHours / workingDaysPerWeek;
+            const workHourlyRate = weekly / state.weeklyHours;
+            
+            state.workDailyRate = daily;
+            state.perSecond = (state.salary / 365) / 24 / 60 / 60;
+
+            // 更新底部统计卡片
+            displays.month.innerText = formatMoney(monthly);
+            displays.week.innerText = formatMoney(weekly);
+            displays.day.innerText = formatMoney(daily);
+            displays.hour.innerText = formatMoney(workHourlyRate);
+
+            // 更新目标卡片中的“预计天数”静态部分
+            state.goals.forEach(goal => {
+                const daysEl = document.getElementById(`days-${goal.id}`);
+                if (daysEl) {
+                    if (state.workDailyRate > 0 && goal.price > 0) {
+                        const days = Math.ceil(goal.price / state.workDailyRate);
+                        daysEl.innerText = `${days} 天`;
+                    } else {
+                        daysEl.innerText = '-- 天';
+                    }
+                }
+            });
+        };
+
+        // 实时循环
+        const updateLiveCounter = () => {
+            const now = new Date();
+            const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const msPassed = now - startOfDay;
+            
+            // 1. 今日累计
+            const todayEarnings = (msPassed / 1000) * state.perSecond;
+            liveTotalDisplay.innerText = formatLiveMoney(todayEarnings);
+            timeText.innerText = now.toLocaleTimeString('zh-CN');
+
+            // 2. 今日时间进度
+            const totalSeconds = 86400;
+            const currentSeconds = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
+            const dayPercent = (currentSeconds / totalSeconds) * 100;
+            dayProgressBar.style.width = `${dayPercent}%`;
+            dayPercentText.innerText = `${dayPercent.toFixed(1)}%`;
+
+            // 3. 更新所有目标进度
+            updateGoalProgress(todayEarnings);
+
+            requestAnimationFrame(updateLiveCounter);
+        };
+
+        const updateGoalProgress = (todayEarnings = null) => {
+            // 如果没有传入今日收入，临时计算一次（用于输入改变时立即刷新）
+            if (todayEarnings === null) {
+                const now = new Date();
+                const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const msPassed = now - startOfDay;
+                todayEarnings = (msPassed / 1000) * state.perSecond;
+            }
+
+            state.goals.forEach(goal => {
+                const bar = document.getElementById(`bar-${goal.id}`);
+                const percentText = document.getElementById(`percent-${goal.id}`);
+                const remainText = document.getElementById(`remain-${goal.id}`);
+
+                if (!bar) return;
+
+                let percent = 0;
+                let remaining = goal.price - todayEarnings;
+
+                if (goal.price > 0) {
+                    percent = (todayEarnings / goal.price) * 100;
+                }
+
+                const displayPercent = Math.min(percent, 100);
+                bar.style.width = `${displayPercent}%`;
+                percentText.innerText = `${percent.toFixed(2)}%`;
+
+                if (remaining > 0) {
+                    remainText.innerText = `还需: ${formatMoney(remaining)}`;
+                    bar.classList.remove('bg-green-500');
+                    bar.classList.add('from-amber-400', 'to-orange-500');
+                } else {
+                    remainText.innerText = `已达成!`;
+                    bar.classList.remove('from-amber-400', 'to-orange-500');
+                    bar.classList.add('bg-green-500');
+                }
+            });
+        };
+
+        // 分享功能
+        const handleShare = async () => {
+            const shareData = {
+                title: '我的梦想薪资清单',
+                text: `我正在追踪 ${state.goals.length} 个梦想目标，年薪 ¥${state.salary}。`,
+                url: window.location.href
+            };
+            if (navigator.share) {
+                try { await navigator.share(shareData); } catch (e) {}
+            } else {
+                try { await navigator.clipboard.writeText(window.location.href); showToast("链接已复制"); } catch (e) {}
+            }
+        };
+
+        // --- 初始化 ---
+        salaryInput.addEventListener('input', calculateRates);
+        hoursRange.addEventListener('input', calculateRates);
+        addGoalBtn.addEventListener('click', addGoal);
+        shareBtn.addEventListener('click', handleShare);
+
+        renderGoals();
+        calculateRates();
+        requestAnimationFrame(updateLiveCounter);
+
+    </script>
+</body>
+</html>
